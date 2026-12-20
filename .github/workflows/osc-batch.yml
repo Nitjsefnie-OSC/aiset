@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       mutants:
-        description: 'JSON array of mutant refs (branches or SHAs) to probe'
+        description: 'JSON array of mutant commit SHAs (pushed under refs/osc-mutants/) to probe'
         required: true
         type: string
 
@@ -46,7 +46,7 @@ jobs:
         fi
         printf 'checked-out SHA: %s\n' "$checked_out_sha"
   test:
-    name: Test (mutant, Python ${{ matrix.python }})
+    name: ${{ matrix.mutant }} Test (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
