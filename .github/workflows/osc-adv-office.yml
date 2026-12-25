@@ -69,5 +69,5 @@ jobs:
       with:
         name: office-probe
         path: |
-          ${{ runner.temp }}/base.*
-          ${{ runner.temp }}/target.*
+          ${{ runner.temp }}/base*
+          ${{ runner.temp }}/target*
