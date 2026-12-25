@@ -10,6 +10,7 @@ for (const [f, t] of Object.entries({ "api/pyproject.toml": '[project]\nname = "
   "web/package.json": '{"name": "web", "dependencies": {"react": "18"}}', "web/index.js": "export const a = 1;\n" })) {
   fs.mkdirSync(path.dirname(path.join(ws, f)), { recursive: true }); fs.writeFileSync(path.join(ws, f), t);
 }
+for (const r of ["api", "web"]) execFileSync("git", ["init", "-q", path.join(ws, r)]);
 execFileSync("python", ["-m", "aiset.init_team", ws, "--team", "shop", "--no-launcher", "--no-nudge"], { env, stdio: "inherit" });
 const roster = JSON.parse(fs.readFileSync(path.join(ws, ".claude/team/roster.json"), "utf8"));
 const eng = roster.members.filter(m => (m.repos || []).length).map(m => m.id);
