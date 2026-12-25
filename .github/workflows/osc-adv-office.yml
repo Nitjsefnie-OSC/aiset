@@ -1,0 +1,73 @@
+# Fork-only: drives the office and Brain pages in headless Chrome on two commits, the base and the candidate.
+name: OSC office browser probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: '40-character commit SHA expected to show the defects'
+        required: true
+        type: string
+      target_ref:
+        description: '40-character commit SHA expected to pass every check'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Browser probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        path: ci
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.base_ref }}
+        path: base
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.target_ref }}
+        path: target
+    - name: Provenance
+      shell: bash
+      run: |
+        set -euo pipefail
+        printf 'checked-out base SHA: %s\n' "$(git -C base rev-parse HEAD)"
+        printf 'checked-out SHA: %s\n' "$(git -C target rev-parse HEAD)"
+        google-chrome --version
+        node --version
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - run: npm install --no-save --prefix ci/.github/osc-adv-office puppeteer-core@24
+    - name: Probe the base (defects expected)
+      run: node ci/.github/osc-adv-office/probe.cjs "$PWD/base" base "$RUNNER_TEMP/base.json"
+    - name: Probe the target
+      run: node ci/.github/osc-adv-office/probe.cjs "$PWD/target" target "$RUNNER_TEMP/target.json"
+    - name: Compare
+      if: always()
+      run: |
+        python - <<'PY'
+        import json, os, sys
+        t = os.environ["RUNNER_TEMP"]
+        load = lambda n: {r["name"]: r for r in json.load(open(f"{t}/{n}.json"))["results"]}
+        base, target = load("base"), load("target")
+        rows = ["| check | base | target |", "|---|---|---|"]
+        for name, r in target.items():
+            rows.append(f"| {name} | {'pass' if base[name]['ok'] else 'fail'} | {'pass' if r['ok'] else 'fail'} |")
+        print("\n".join(rows))
+        open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(rows) + "\n")
+        sys.exit(not all(r["ok"] for r in target.values()))
+        PY
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: office-probe
+        path: |
+          ${{ runner.temp }}/base.*
+          ${{ runner.temp }}/target.*
